@@ -658,6 +658,7 @@ class ChatRequest(BaseModel):
     tool_choice: object | None = None
     response_format: object | None = None
     stream_options: object | None = None
+    account_id: str | None = None
 
 
 class ResponsesRequest(BaseModel):
@@ -1892,7 +1893,12 @@ async def chat_completions(req: ChatRequest, _=Depends(auth)):
     model = resolve_model(req.model, default="muse-spark")
     timeout = int(req.timeout or CFG.chat_timeout)
     images = await _chat_images(req.messages)
-    acc = store.pick_account(rotate=True)
+    if req.account_id:
+        acc = store.get_account(req.account_id)
+        if not acc or not acc.get("enabled", True):
+            raise HTTPException(400, "account_id not found or disabled")
+    else:
+        acc = store.pick_account(rotate=True)
     if not acc:
         raise HTTPException(400, "没有可用账号，请先在管理页面导入 cookie")
 
